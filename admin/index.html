@@ -282,7 +282,9 @@ function userModal(id) {
   ${kv([['الاسم', esc(p.full_name)], ['الجوال', esc(p.phone)], ['البريد', esc(p.email)], ['المدينة', loc(p.location)], ['المسمى', esc(p.headline)], ['الخبرة', esc((p.exp_years || 0) + ' سنوات')], ['التعليم', esc(p.education)], ['المهارات', esc((p.skills || []).join('، '))], ['نبذة', esc(p.about)], ['السيرة الذاتية', p.cv_path ? 'مرفوعة' : 'غير مرفوعة'], ['طلبات التقديم', num(ap.length)], ['المعرّف', `<small>${esc(p.id)}</small>`]])}
   <div class="row">${contact(p.phone, p.email)}</div>
   ${c ? `<h4>شركته</h4>${compCard(c)}` : ''}`;
-  openModal(esc(p.full_name || p.email || 'مستخدم'), body, '');
+  const self = p.id === A.me.id;
+  const roleBox = `<h4>الصلاحية</h4><div class="card"><div class="mut" style="margin-bottom:8px">الصلاحية الحالية: <b>${esc(ROLE[p.role] || 'لم يختر')}</b></div>${self ? '<div class="mut">لا يمكنك تغيير صلاحية حسابك أنت، حتى لا تفقد الدخول للإدارة.</div>' : `<div class="row">${Object.entries(ROLE).filter(([k]) => k !== p.role).map(([k, v]) => `<button class="b ${k === 'admin' ? 'ok' : 'g'} sm" data-a="setrole" data-v="${esc(p.id)}" data-s="${k}">تحويل إلى ${v}</button>`).join('')}</div>`}</div>`;
+  openModal(esc(p.full_name || p.email || 'مستخدم'), body + roleBox, '');
 }
 /* ---------- الأحداث ---------- */
 document.addEventListener('input', e => { { const t = e.target; if (t.dataset && t.dataset.a === 'nf' && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) { A.n[t.dataset.k] = t.value; return; } }
@@ -311,6 +313,12 @@ document.addEventListener('click', async e => {
         if (c != null) openModal('تأكيد الإرسال', `<div class="card"><div class="mut">هكذا سيظهر على جوالهم</div><div class="card" style="margin-top:8px;border-color:var(--g)"><b>${esc(n.title)}</b><div>${esc(n.body)}</div></div><div class="kv" style="margin-top:8px"><span>الجمهور</span><span>${esc(AUD[n.aud])}${n.city ? ' · ' + esc(LOC[n.city]) : ''}${n.cat ? ' · ' + esc(CAT[n.cat]) : ''}</span><span>عدد المستلمين</span><span><b>${c}</b></span></div><p class="mut">لا يمكن التراجع بعد الإرسال.</p></div>`, c ? `<button class="b ok" data-a="sendgo">أرسل الآن إلى ${c} مستخدم</button><button class="b g" data-a="closem">إلغاء</button>` : '<span class="mut">لا يوجد مستلمون بهذه الشروط.</span>'); }
     }
     else if (a === 'sendgo') { const n = A.n; const c = await q(sb.rpc('admin_broadcast', { p_title: n.title, p_body: n.body, p_audience: n.aud, p_city: n.city || null, p_category: n.cat || null, p_dry: false })); A.n = { title: '', body: '', aud: 'all', city: '', cat: '', count: null }; await refreshAfter(`تم إرسال الإشعار إلى ${c} مستخدم`); }
+    else if (a === 'setrole') {
+      const p = P[v], c = A.comps.find(x => x.owner_id === v);
+      const warn = s === 'admin' ? 'سيتمكن هذا الحساب من رؤية كل بيانات المستخدمين والشركات، ونشر ورفض الوظائف، وإرسال الإشعارات للجميع، وتغيير صلاحيات الآخرين.' : p.role === 'admin' ? 'سيفقد هذا الحساب الدخول إلى تطبيق الإدارة.' : '';
+      openModal('تأكيد تغيير الصلاحية', `<div class="card"><div class="kv"><span>الحساب</span><span>${esc(p.full_name || '—')}<br><small>${esc(p.email || '')}</small></span><span>من</span><span>${esc(ROLE[p.role] || 'لم يختر')}</span><span>إلى</span><span><b>${esc(ROLE[s])}</b></span></div>${warn ? `<div class="flag" style="margin-top:10px">⚠ ${warn}</div>` : ''}${c && s !== 'employer' ? `<div class="flag" style="margin-top:6px">⚠ لديه شركة «${esc(c.name)}»، ستبقى بياناتها ووظائفها كما هي.</div>` : ''}</div>`, `<button class="b ok" data-a="setrolego" data-v="${esc(v)}" data-s="${s}">تأكيد التغيير</button><button class="b g" data-a="userd" data-v="${esc(v)}">إلغاء</button>`);
+    }
+    else if (a === 'setrolego') { if (v === A.me.id) { toast('لا يمكن تغيير صلاحية حسابك'); } else { const r = await q(sb.from('profiles').update({ role: s }).eq('id', v).select('id,role')); if (!r || !r.length || r[0].role !== s) throw new Error('لم يتم الحفظ'); await refreshAfter('تم تغيير الصلاحية إلى ' + ROLE[s]); } }
     else if (a === 'job') { await q(sb.from('jobs').update({ status: s }).eq('id', v)); await refreshAfter(s === 'active' ? 'تم النشر وسيصل الإشعار للمناسبين' : s === 'rejected' ? 'تم الرفض' : 'تم التحديث'); }
     else if (a === 'feat') { await q(sb.from('jobs').update({ featured: s === '1' }).eq('id', v)); await refreshAfter('تم'); }
     else if (a === 'comp') { await q(sb.from('companies').update({ status: s, reject_reason: s === 'rejected' ? 'بيانات السجل غير واضحة أو غير مطابقة' : null }).eq('id', v)); await refreshAfter('تم'); }
