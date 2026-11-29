@@ -87,14 +87,16 @@ function contact(ph, email) {
 }
 
 async function load() {
-  const [jobs, comps, reps, profs, apps] = await Promise.all([
+  const [jobs, comps, priv, reps, profs, apps] = await Promise.all([
     q(sb.from('jobs').select('*').order('created_at', { ascending: false }).limit(1000)),
-    q(sb.from('companies').select('*').order('created_at', { ascending: false }).limit(2000)),
+    q(sb.from('companies').select('id,owner_id,name,location,about,status,reject_reason,verified_at,rating_avg,rating_count,created_at').order('created_at', { ascending: false }).limit(2000)),
+    q(sb.rpc('admin_company_private')),
     q(sb.from('reports').select('*').order('created_at', { ascending: false }).limit(300)),
     q(sb.from('profiles').select('*').order('created_at', { ascending: false }).limit(3000)),
     q(sb.from('applications').select('id,job_id,seeker_id,status,created_at').order('created_at', { ascending: false }).limit(5000))
   ]);
   try { A.bcs = await q(sb.from('broadcasts').select('*').order('created_at', { ascending: false }).limit(15)); A.bcMissing = false; } catch (e) { A.bcs = []; A.bcMissing = true; }
+  const pm = {}; (priv || []).forEach(x => pm[x.id] = x); comps.forEach(c => { const x = pm[c.id]; if (x) { c.cr_number = x.cr_number; c.cr_doc_path = x.cr_doc_path; c.phone = x.phone; } });
   A.jobs = jobs; A.comps = comps; A.reports = reps; A.profiles = profs; A.apps = apps; A.updated = new Date();
   for (const k of [P, C, J]) for (const x in k) delete k[x];
   profs.forEach(x => P[x.id] = x); comps.forEach(x => C[x.id] = x); jobs.forEach(x => J[x.id] = x);

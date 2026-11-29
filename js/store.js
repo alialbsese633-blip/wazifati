@@ -193,11 +193,12 @@ const RealStore = {
     const sb = this.sb, id = this.uid(), keep = D.chat;
     const [jobs, comps, revs] = await Promise.all([
       this.q(sb.from('jobs').select('*').order('created_at', { ascending: false }).limit(600)),
-      this.q(sb.from('companies').select('*').limit(2000)),
+      this.q(sb.from('companies').select('id,owner_id,name,location,about,status,reject_reason,rating_avg,rating_count,apps_total,apps_responded,created_at').limit(2000)),
       this.q(sb.from('reviews').select('*').order('created_at', { ascending: false }).limit(1000))
     ]);
     D = emptyD(); D.chat = keep;
     D.jobs = jobs.map(M.job); D.companies = comps.map(M.company); D.reviews = revs.map(M.review);
+    if (id) { const mc = D.companies.find(c => c.owner === id); if (mc) { try { const pr = await this.q(sb.rpc('company_private', { p_company: mc.id })); if (pr && pr[0]) Object.assign(mc, { cr: pr[0].cr_number || '', crDoc: pr[0].cr_doc_path || null, phone: pr[0].phone || '' }); } catch (e) {} } }
     if (!id) { this.subscribe(); return; }
     const me = await this.q(sb.from('profiles').select('*').eq('id', id).maybeSingle());
     D.me = me ? M.profile(me) : { id, role: null, name: '', skills: [], langs: [], experiences: [] };
